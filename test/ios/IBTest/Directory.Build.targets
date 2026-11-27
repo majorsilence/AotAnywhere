@@ -1,5 +1,10 @@
 <Project>
-  <!-- Build against the package sources; the tool must be built first:
-       dotnet build src/Apple/tools/AotAnywhere.AppleTools -c Release -->
+  <!-- Build against the package sources. The tools come from the Majorsilence.AppleTools package
+       (the dependency StuDev.AotAnywhere.Apple declares); set AotAnywhereAppleToolsDir,
+       AotAnywhereAppleLauncherDir and AotAnywhereAppleSysroot to test a local build of it. -->
+  <Import Project="$(MSBuildThisFileDirectory)../../../src/Apple/AppleToolsVersion.props" />
+  <ItemGroup>
+    <PackageReference Include="Majorsilence.AppleTools" Version="$(MajorsilenceAppleToolsVersion)" PrivateAssets="all" />
+  </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)../../../src/Apple/StuDev.AotAnywhere.Apple.targets" />
 </Project>

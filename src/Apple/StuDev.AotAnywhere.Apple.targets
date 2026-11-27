@@ -6,7 +6,8 @@
        The workload launches every Xcode tool as a bare `xcrun <tool> ...` (or
        `clang`, `codesign`, ...) resolved from PATH. This package puts a
        directory of generated wrappers first on PATH - one per tool name, each
-       running AotAnywhere.AppleTools with its own name. By default the workload
+       running Majorsilence.AppleTools (from the Majorsilence.AppleTools package
+       this one depends on) with its own name. By default the workload
        is pointed at a generated stand-in Xcode (version plists only); the
        generated native code compiles against Objective-C declarations generated
        from the bindings (AotAnywhereAppleGeneratedHeaders) and links against the
@@ -40,12 +41,15 @@
     <AotAnywhereAppleGeneratedHeaders Condition="'$(AotAnywhereAppleGeneratedHeaders)' == '' and '$(_AotAnywhereSyntheticXcode)' == 'true'">true</AotAnywhereAppleGeneratedHeaders>
     <AotAnywhereAppleLinkStubs Condition="'$(AotAnywhereAppleLinkStubs)' == '' and '$(_AotAnywhereSyntheticXcode)' == 'true'">true</AotAnywhereAppleLinkStubs>
 
-    <!-- The Xcode stand-in. Packed into build/tools/; a source/dev build falls
-         back to the tool project's output, like AotAnywhereTasksAssembly. -->
-    <AotAnywhereAppleToolsDir Condition="'$(AotAnywhereAppleToolsDir)' == ''">$(MSBuildThisFileDirectory)tools/</AotAnywhereAppleToolsDir>
-    <_AotAnywhereAppleToolsDevDir>$(MSBuildThisFileDirectory)tools/AotAnywhere.AppleTools/bin/Release/net8.0/</_AotAnywhereAppleToolsDevDir>
-    <AotAnywhereAppleToolsDir Condition="!Exists('$(AotAnywhereAppleToolsDir)AotAnywhere.AppleTools.dll') and Exists('$(_AotAnywhereAppleToolsDevDir)AotAnywhere.AppleTools.dll')">$(_AotAnywhereAppleToolsDevDir)</AotAnywhereAppleToolsDir>
-    <_AotAnywhereAppleDll>$(AotAnywhereAppleToolsDir)AotAnywhere.AppleTools.dll</_AotAnywhereAppleDll>
+    <!-- The Xcode stand-in, the C sources compiled on the build host and the iOS linker stubs,
+         from the Majorsilence.AppleTools package (its build props set the Majorsilence* paths).
+         Each can be pointed elsewhere, e.g. at a local build of that repository:
+         AotAnywhereAppleToolsDir at `dotnet publish src/Majorsilence.AppleTools` output,
+         AotAnywhereAppleLauncherDir at src/launcher/ and AotAnywhereAppleSysroot at src/sysroot. -->
+    <AotAnywhereAppleToolsDir Condition="'$(AotAnywhereAppleToolsDir)' == ''">$(MajorsilenceAppleToolsDir)</AotAnywhereAppleToolsDir>
+    <AotAnywhereAppleLauncherDir Condition="'$(AotAnywhereAppleLauncherDir)' == ''">$(MajorsilenceAppleToolsLauncherDir)</AotAnywhereAppleLauncherDir>
+    <AotAnywhereAppleSysroot Condition="'$(AotAnywhereAppleSysroot)' == ''">$(MajorsilenceAppleToolsSysroot)</AotAnywhereAppleSysroot>
+    <_AotAnywhereAppleDll>$(AotAnywhereAppleToolsDir)Majorsilence.AppleTools.dll</_AotAnywhereAppleDll>
     <!-- The SDK's own dotnet host (set by the CLI for MSBuild), so the tool runs on the SDK's runtime. -->
     <_AotAnywhereDotnetHost>$(DOTNET_HOST_PATH)</_AotAnywhereDotnetHost>
     <_AotAnywhereDotnetHost Condition="'$(_AotAnywhereDotnetHost)' == ''">dotnet</_AotAnywhereDotnetHost>
@@ -83,7 +87,7 @@
             // ...and the workload's tasks in this process directly.
             try
             {
-              System.Reflection.Assembly.LoadFrom(ToolsAssembly).GetType("AotAnywhere.AppleTools.NativeAliases", true)
+              System.Reflection.Assembly.LoadFrom(ToolsAssembly).GetType("Majorsilence.AppleTools.NativeAliases", true)
                 .GetMethod("Install").Invoke(null, new object[] { DarwinShim });
             }
             catch (Exception e)
@@ -200,23 +204,34 @@
     <!-- The generated tool wrappers, first on PATH for the build. -->
     <_AotAnywhereAppleBin>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'aotanywhere-xcode', 'bin'))</_AotAnywhereAppleBin>
     <_AotAnywhereAppleBin>$(_AotAnywhereAppleBin.TrimEnd('/').TrimEnd('\'))</_AotAnywhereAppleBin>
-    <!-- Windows wrappers are copies of a small launcher, compiled with zig. Packed under
-         tools/launcher; a source build uses the copy in the repository. -->
-    <_AotAnywhereLauncherSource>$(MSBuildThisFileDirectory)tools/launcher/aotanywhere-tool.c</_AotAnywhereLauncherSource>
+    <!-- Windows wrappers are copies of a small launcher, compiled with zig from the
+         Majorsilence.AppleTools package's sources. -->
+    <_AotAnywhereLauncherSource>$(AotAnywhereAppleLauncherDir)aotanywhere-tool.c</_AotAnywhereLauncherSource>
     <_AotAnywhereLauncherExe>$(_AotAnywhereAppleBin)/aotanywhere-tool.exe</_AotAnywhereLauncherExe>
     <!-- Linux: a stand-in for macOS's C library, which the workload's tasks and trimmer steps P/Invoke (darwin-shim.c). -->
-    <_AotAnywhereDarwinShimSource>$(MSBuildThisFileDirectory)tools/launcher/darwin-shim.c</_AotAnywhereDarwinShimSource>
+    <_AotAnywhereDarwinShimSource>$(AotAnywhereAppleLauncherDir)darwin-shim.c</_AotAnywhereDarwinShimSource>
     <_AotAnywhereDarwinShim Condition="$([MSBuild]::IsOSPlatform('Linux'))">$(_AotAnywhereAppleBin)/libaotanywhere-darwin.so</_AotAnywhereDarwinShim>
     <!-- And a libc.dll for the workload's trimmer steps, which P/Invoke libc's realpath on every host. -->
-    <_AotAnywhereLibcShimSource>$(MSBuildThisFileDirectory)tools/launcher/libc-shim.c</_AotAnywhereLibcShimSource>
+    <_AotAnywhereLibcShimSource>$(AotAnywhereAppleLauncherDir)libc-shim.c</_AotAnywhereLibcShimSource>
     <_AotAnywhereLibcShim>$(_AotAnywhereAppleBin)/libc.dll</_AotAnywhereLibcShim>
   </PropertyGroup>
+
+  <!-- Before anything is compiled from or run out of the Majorsilence.AppleTools package. -->
+  <Target Name="_AotAnywhereAppleToolsCheck"
+          Condition="'$(_AotAnywhereAppleActive)' == 'true'">
+    <Error Condition="!Exists('$(_AotAnywhereAppleDll)')"
+           Text="AotAnywhere: Majorsilence.AppleTools.dll was not found in '$(AotAnywhereAppleToolsDir)'. It comes from the Majorsilence.AppleTools package, which StuDev.AotAnywhere.Apple depends on: run a restore. To use a local build of github.com/majorsilence/Majorsilence.AppleTools instead, set AotAnywhereAppleToolsDir to its `dotnet publish src/Majorsilence.AppleTools` output." />
+    <Error Condition="!Exists('$(_AotAnywhereLauncherSource)') or !Exists('$(_AotAnywhereDarwinShimSource)') or !Exists('$(_AotAnywhereLibcShimSource)')"
+           Text="AotAnywhere: the launcher and shim sources were not found in '$(AotAnywhereAppleLauncherDir)'. Set AotAnywhereAppleLauncherDir to the src/launcher folder of Majorsilence.AppleTools, or restore its package." />
+    <Error Condition="'$(AotAnywhereAppleLinkStubs)' == 'true' and !Exists('$(AotAnywhereAppleSysroot)/SDKSettings.json')"
+           Text="AotAnywhere: the iOS linker stubs were not found in '$(AotAnywhereAppleSysroot)'. Set AotAnywhereAppleSysroot to the src/sysroot folder of Majorsilence.AppleTools, or restore its package." />
+  </Target>
 
   <!-- Windows: Process.Start and cmd.exe only run executables, so the wrappers can't be shell
        scripts. Compile the launcher (aotanywhere-tool.c) once; each tool name is a copy of it. -->
   <Target Name="_AotAnywhereAppleWindowsLauncher"
           Condition="'$(_AotAnywhereAppleActive)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))"
-          DependsOnTargets="SetPathToZig"
+          DependsOnTargets="SetPathToZig;_AotAnywhereAppleToolsCheck"
           Inputs="$(_AotAnywhereLauncherSource);$(_AotAnywhereLibcShimSource)"
           Outputs="$(_AotAnywhereLauncherExe);$(_AotAnywhereLibcShim)">
     <MakeDir Directories="$(_AotAnywhereAppleBin)" />
@@ -230,7 +245,7 @@
 
   <Target Name="_AotAnywhereAppleLinuxShim"
           Condition="'$(_AotAnywhereAppleActive)' == 'true' and $([MSBuild]::IsOSPlatform('Linux'))"
-          DependsOnTargets="SetPathToZig"
+          DependsOnTargets="SetPathToZig;_AotAnywhereAppleToolsCheck"
           Inputs="$(_AotAnywhereDarwinShimSource)"
           Outputs="$(_AotAnywhereDarwinShim)">
     <MakeDir Directories="$(_AotAnywhereAppleBin)" />
@@ -241,10 +256,8 @@
   <Target Name="AotAnywhereAppleSetup"
           Condition="'$(_AotAnywhereAppleActive)' == 'true'"
           BeforeTargets="PrepareForBuild;_DetectSdkLocations;SetupOSSpecificProps"
-          DependsOnTargets="SetPathToZig;_AotAnywhereAppleWindowsLauncher;_AotAnywhereAppleLinuxShim">
+          DependsOnTargets="SetPathToZig;_AotAnywhereAppleToolsCheck;_AotAnywhereAppleWindowsLauncher;_AotAnywhereAppleLinuxShim">
 
-    <Error Condition="!Exists('$(AotAnywhereAppleToolsDir)AotAnywhere.AppleTools.dll')"
-           Text="AotAnywhere: AotAnywhere.AppleTools.dll was not found in '$(AotAnywhereAppleToolsDir)'. For a source build, run `dotnet build src/Apple/tools/AotAnywhere.AppleTools -c Release` first." />
     <Error Condition="'$(_AotAnywhereSyntheticXcode)' == 'true' and ('$(_AotAnywhereXcodeVersion)' == '' or '$(_AotAnywhereSyntheticSdkVersion)' == '')"
            Text="AotAnywhere: the iOS workload's RecommendedXcodeVersion / SDK version properties were not found, so no stand-in Xcode can be generated. Set AotAnywhereXcodeDir to an Xcode folder." />
     <Error Condition="'$(_AotAnywhereSyntheticXcode)' == 'true' and ('$(AotAnywhereAppleGeneratedHeaders)' != 'true' or '$(AotAnywhereAppleLinkStubs)' != 'true')"
@@ -320,9 +333,9 @@
       <_AotAnywhereAppleEnv Include="DEVELOPER_DIR" Value="$(AotAnywhereXcodeDir)/Contents/Developer" />
       <!-- Workloads before 27.0 don't pass XcodeLocation to DetectSdkLocations; they read this. -->
       <_AotAnywhereAppleEnv Include="MD_APPLE_SDK_ROOT" Value="$(AotAnywhereXcodeDir)" />
-      <!-- AotAnywhereAppleLinkStubs=true: link against the package's own .tbd stubs
-           (build/sysroot, from eng/generate-apple-ios-sysroot.cs) instead of the SDK's. -->
-      <_AotAnywhereAppleEnv Include="AOTANYWHERE_APPLE_SYSROOT" Value="$(MSBuildThisFileDirectory)sysroot" Condition="'$(AotAnywhereAppleLinkStubs)' == 'true'" />
+      <!-- AotAnywhereAppleLinkStubs=true: link against Majorsilence.AppleTools' .tbd stubs
+           (AotAnywhereAppleSysroot) instead of the SDK's. -->
+      <_AotAnywhereAppleEnv Include="AOTANYWHERE_APPLE_SYSROOT" Value="$(AotAnywhereAppleSysroot)" Condition="'$(AotAnywhereAppleLinkStubs)' == 'true'" />
     </ItemGroup>
     <PropertyGroup>
       <!-- The workload's P/Invokes into macOS's C library: the Linux stand-in, or on Windows libc.dll. -->

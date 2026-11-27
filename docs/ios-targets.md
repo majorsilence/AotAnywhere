@@ -10,7 +10,13 @@ tools it launches (`xcrun`, `clang`, `codesign`, `ibtool`, `actool`, `ditto`, ..
 for open-source C# implementations and zig, and points the workload at a
 generated stand-in Xcode (version files only). No Apple SDK file is used: native
 code compiles against declarations generated from the binding assemblies, and
-links against the package's own linker stubs (see `src/Apple/sysroot/README.md`).
+links against linker stubs generated from open-source inputs.
+
+The tools themselves, the linker stubs and the small C launcher and shims are a
+separate package, [Majorsilence.AppleTools](https://github.com/majorsilence/Majorsilence.AppleTools),
+which this one depends on (version pinned in `src/Apple/AppleToolsVersion.props`).
+This package holds the MSBuild targets that put those tools in front of the
+workload.
 
 ## Using it
 
@@ -184,8 +190,11 @@ with the patches in `eng/zig-patches` (see its README; iOS builds don't need
 them). Builds with zig's latest development version and with the newest iOS
 workload available are early warnings that don't fail the run.
 
-Locally: build the tools
-(`dotnet build src/Apple/tools/AotAnywhere.AppleTools -c Release`), build the app
-for the simulator, and run `test/ios/run-sim.py <simulator UDID> <IBTest.app>`.
+Locally: build the app for the simulator and run
+`test/ios/run-sim.py <simulator UDID> <IBTest.app>`. IBTest takes the tools from
+the Majorsilence.AppleTools package; to try a local build of that repository
+instead, set `AotAnywhereAppleToolsDir` to its
+`dotnet publish src/Majorsilence.AppleTools` output, `AotAnywhereAppleLauncherDir`
+to its `src/launcher/` and `AotAnywhereAppleSysroot` to its `src/sysroot`.
 
 These builds are for local development only; see the repository README.

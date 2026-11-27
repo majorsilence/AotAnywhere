@@ -2,6 +2,8 @@
 
   <!-- The single ZigVersion pin, shared with StuDev.AotAnywhere and baked into Sdk.props at pack time. -->
   <Import Project="../ZigVersion.props" />
+  <!-- The Majorsilence.AppleTools version this package depends on. -->
+  <Import Project="AppleToolsVersion.props" />
 
   <PropertyGroup>
 
@@ -16,23 +18,25 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 
-    <!-- Zig comes in through Sdk.props; the package itself has no dependencies to express. -->
-    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-
     <!-- build/ZigVersion.props is imported explicitly by ZigResolve.targets, not through
          NuGet's build/<id>.props convention; the auto-import entry point is the .targets. -->
     <NoWarn>$(NoWarn);NU5129</NoWarn>
+    <!-- A dependency group without lib/: this package only carries MSBuild files. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
+
+  <!-- The tools, the launcher and shim sources, and the iOS linker stubs: a real dependency, so
+       NuGet restores it with this package and imports its build props (the Majorsilence* paths
+       the targets use), whether this package is referenced as an SDK or a PackageReference.
+       Zig comes in through Sdk.props. -->
+  <ItemGroup>
+    <PackageReference Include="Majorsilence.AppleTools" Version="$(MajorsilenceAppleToolsVersion)" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="StuDev.AotAnywhere.Apple.targets;StuDev.AotAnywhere.Apple.Windows.targets">
       <Pack>true</Pack>
       <PackagePath>build</PackagePath>
-    </None>
-    <!-- The Windows tool-wrapper launcher and libc shim, and the Linux macOS-C-library stand-in, compiled with zig on first use. -->
-    <None Include="tools/launcher/*.c">
-      <Pack>true</Pack>
-      <PackagePath>build/tools/launcher</PackagePath>
     </None>
     <!-- Shared with StuDev.AotAnywhere: one source file packed into both packages. -->
     <None Include="../ZigResolve.targets">
@@ -46,12 +50,6 @@
     <None Include="Sdk/Sdk.targets">
       <Pack>true</Pack>
       <PackagePath>Sdk</PackagePath>
-    </None>
-    <!-- The iOS linker stubs (eng/generate-apple-ios-sysroot.cs), next to the targets. -->
-    <None Include="sysroot/**/*.tbd;sysroot/SDKSettings.json">
-      <Pack>true</Pack>
-      <!-- NuGet keeps a wildcard item's directory under PackagePath itself. -->
-      <PackagePath>build/sysroot/</PackagePath>
     </None>
     <None Include="../../README.md">
       <Pack>true</Pack>
@@ -102,30 +100,4 @@
     </ItemGroup>
   </Target>
 
-  <!-- Publish the Xcode stand-in (framework-dependent, portable: one copy runs on every build
-       host through the SDK's dotnet) and pack it into build/tools/, where the targets'
-       $(AotAnywhereAppleToolsDir) default resolves it. A separate `dotnet publish` process for
-       the same reason the core package builds its task assembly with `dotnet build`. -->
-  <Target Name="PublishAppleTools">
-    <PropertyGroup>
-      <_AppleToolsPublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'apple-tools'))</_AppleToolsPublishDir>
-    </PropertyGroup>
-    <RemoveDir Directories="$(_AppleToolsPublishDir)" />
-    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)tools/AotAnywhere.AppleTools/AotAnywhere.AppleTools.csproj&quot; -c Release -o &quot;$(_AppleToolsPublishDir.TrimEnd('\').TrimEnd('/'))&quot;" />
-    <ItemGroup>
-      <_AppleToolsFile Include="$(_AppleToolsPublishDir)**/*" Exclude="$(_AppleToolsPublishDir)**/*.pdb" />
-    </ItemGroup>
-  </Target>
-
-  <Target Name="IncludeAppleToolsInPackage"
-          DependsOnTargets="PublishAppleTools"
-          BeforeTargets="_GetPackageFiles">
-    <ItemGroup>
-      <None Include="@(_AppleToolsFile)">
-        <Pack>true</Pack>
-        <!-- NuGet appends each file's %(RecursiveDir) itself. -->
-        <PackagePath>build/tools/</PackagePath>
-      </None>
-    </ItemGroup>
-  </Target>
 </Project>

@@ -5,7 +5,8 @@ name: iOS Validation
 #              hosts (eng/build-patched-zig.sh): the pinned release, and zig master as an early
 #              warning (cached on the resolved version and the patches).
 #   build    - on Linux, Windows and macOS, for each supported iOS workload version (pinned with a
-#              rollback file): the Apple tools, then test/ios/IBTest (storyboards, asset catalog)
+#              rollback file): test/ios/IBTest (storyboards, asset catalog), with the tools from the
+#              Majorsilence.AppleTools package (src/Apple/AppleToolsVersion.props),
 #              for the simulator and as a device app signed with a throwaway identity, linked by
 #              that host's patched zig; and once per host with the stock zig the packages bring
 #              from NuGet (Vezel.Zig.Toolsets, zig: nuget), as consumers build. The MSBuild tests
@@ -26,7 +27,6 @@ on:
       - 'src/ZigResolve.targets'
       - 'eng/zig-patches/**'
       - 'eng/build-patched-zig.sh'
-      - 'eng/generate-apple-ios-sysroot.cs'
       - 'test/ios/**'
       - 'tests/**'
       - '.github/workflows/ios-validation.yml'
@@ -37,7 +37,6 @@ on:
       - 'src/ZigResolve.targets'
       - 'eng/zig-patches/**'
       - 'eng/build-patched-zig.sh'
-      - 'eng/generate-apple-ios-sysroot.cs'
       - 'test/ios/**'
       - 'tests/**'
       - '.github/workflows/ios-validation.yml'
@@ -123,7 +122,7 @@ jobs:
       matrix:
         host: [ linux, windows, macos ]
         # Microsoft.iOS.Sdk versions (the workload's iOS manifest); keep in step with the
-        # workloads eng/generate-apple-ios-sysroot.cs builds the link stubs from.
+        # workloads Majorsilence.AppleTools builds its link stubs from (its eng/generate-apple-ios-sysroot.cs).
         workload: [ '26.0.11017', '26.5.10318', '27.0.10722' ]
         zig: [ '0.17.0' ]
         experimental: [ false ]
@@ -196,9 +195,6 @@ jobs:
             dotnet workload install ios --from-rollback-file "$RUNNER_TEMP/rollback.json"
           fi
           dotnet workload list || true
-
-      - name: Build the Apple tools
-        run: dotnet build src/Apple/tools/AotAnywhere.AppleTools -c Release
 
       - name: MSBuild tests
         if: matrix.workload == '27.0.10722' && matrix.zig == '0.17.0'

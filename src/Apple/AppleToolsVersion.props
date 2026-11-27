@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- The Majorsilence.AppleTools package (github.com/majorsilence/Majorsilence.AppleTools) that
+       StuDev.AotAnywhere.Apple depends on: the Xcode stand-in tool, the launcher and shim sources
+       compiled on the build host, and the iOS linker stubs. Imported by the package project (the
+       nuspec dependency) and by test/ios/IBTest (a source build's PackageReference). -->
+  <PropertyGroup>
+    <MajorsilenceAppleToolsVersion Condition="'$(MajorsilenceAppleToolsVersion)' == ''">0.1.0</MajorsilenceAppleToolsVersion>
+  </PropertyGroup>
+
+</Project>
